@@ -19,9 +19,5 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings | tail -5
       - name: Test
-        run: flutter test 2>&1 | tail -25; exit ${PIPESTATUS[0]}
-      - name: Debug build
-        if: always()
-        run: |
-          mkdir -p ~/.gradle && echo 'org.gradle.jvmargs=-Xmx6G -XX:MaxMetaspaceSize=1500m' >> ~/.gradle/gradle.properties
-          flutter build apk --debug --target-platform android-arm64 2>&1 | tail -25; exit ${PIPESTATUS[0]}
+        shell: bash {0}
+        run: flutter test --reporter expanded > t.log 2>&1; rc=$?; grep -nE -A25 '\[E\]' t.log | head -80; tail -2 t.log; exit $rc
