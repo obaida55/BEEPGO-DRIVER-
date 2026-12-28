@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, flutter-version: '3.35.3', cache: true }
+        with: { channel: stable, flutter-version: '3.41.9', cache: true }
       - run: flutter pub get
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings | tail -5
@@ -22,4 +22,6 @@ jobs:
         run: flutter test 2>&1 | tail -25; exit ${PIPESTATUS[0]}
       - name: Debug build
         if: always()
-        run: flutter build apk --debug 2>&1 | tail -25; exit ${PIPESTATUS[0]}
+        run: |
+          mkdir -p ~/.gradle && echo 'org.gradle.jvmargs=-Xmx6G -XX:MaxMetaspaceSize=1500m' >> ~/.gradle/gradle.properties
+          flutter build apk --debug --target-platform android-arm64 2>&1 | tail -25; exit ${PIPESTATUS[0]}
