@@ -9,7 +9,10 @@ import 'package:beepgo_driver/gui/screens/driver_under_review_screen.dart';
 import 'package:beepgo_driver/gui/screens/my_data_screen.dart';
 import 'package:beepgo_driver/model/trip.dart';
 import 'package:beepgo_driver/services/trip_readiness_alarm_service.dart';
+import 'package:beepgo_driver/gui/screens/update_required_screen.dart';
+import 'package:beepgo_driver/utils/app_update.dart';
 import 'package:beepgo_driver/utils/config.dart';
+import 'package:beepgo_driver/utils/crash_reporter.dart';
 import 'package:beepgo_driver/widgets.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -163,6 +166,7 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await setupCrashReports();
   ///////////////////////////////////////////////////////////
   await TripReadinessAlarmService().initialize(
     plugin: flutterLocalNotificationsPlugin,
@@ -279,7 +283,10 @@ class MyAppState extends State<MyApp> {
     });
     await thisAppModel.initPlatformState();
     await thisAppModel.isUserLoggedIn();
+    final updateUrl = requiredUpdateUrl(apiToken: thisAppModel.apiToken);
     await thisAppModel.getDriverDataFromServer();
+    final downloadUrl = await updateUrl;
+    if (downloadUrl != null) return UpdateRequiredScreen(downloadUrl: downloadUrl, isArabic: _isArabicSplash);
     // thisAppModel.getUnSeenNotificationsEndpoint();
     return const MainApp();
   }

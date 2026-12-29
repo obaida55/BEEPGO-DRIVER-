@@ -12,6 +12,8 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    // crash reports of the released app (Firebase Crashlytics)
+    id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -65,6 +67,10 @@ android {
         release {
             if (signingConfigs.findByName("release") != null) {
                 signingConfig = signingConfigs.getByName("release")
+            }
+            // the upload needs google-services, which this app sets up in Dart instead
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
             }
         }
     }

@@ -282,6 +282,18 @@ class AllApis {
       );
     }
 
+    /// Ends this phone's session on the server and stops its notifications.
+    /// Best effort: signing out of the app never waits for a slow or missing connection.
+    Future<void> signOutOnServer(String token, String? firebaseToken) async {
+      try {
+        await _httpPost(
+          getFullUrl('api/users/sign-out'),
+          headers: buildHeaders(token: token),
+          body: jsonEncode({'fcm_token': firebaseToken}),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
+
     Future<AuthResponse?> loginViaToken(String token, String deviceName,
         String firebaseToken) async {
         final params = {

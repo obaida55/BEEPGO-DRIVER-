@@ -726,6 +726,10 @@ class ThisApplicationViewModel extends ChangeNotifier {
       await TripReadinessAlarmService().cancelAllAlarms();
       await TripReadinessAlarmService().clearPersistedReadinessStates();
       TripReadinessAlarmService().clearAuth();
+      final serverToken = apiToken;
+      if (serverToken != null && serverToken.isNotEmpty) {
+        await _apiService.signOutOnServer(serverToken, firebaseToken);
+      }
       await auth.signOut().catchError((e) async {
         await onError(e, signOutLoadingState!);
       });
