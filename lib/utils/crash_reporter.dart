@@ -1,13 +1,13 @@
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
-/// Sends crashes of the released app to Firebase Crashlytics, so they can be fixed without
+/// Sends crashes of the app people use (not the debug one) to Firebase Crashlytics, so they can be fixed without
 /// waiting for someone to report them. No name, phone number or booking is attached.
 /// Call after Firebase.initializeApp.
 Future<void> setupCrashReports() async {
   try {
-    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(kReleaseMode);
-    if (!kReleaseMode) return;
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode);
+    if (kDebugMode) return;
 
     final showError = FlutterError.onError;
     FlutterError.onError = (details) {
