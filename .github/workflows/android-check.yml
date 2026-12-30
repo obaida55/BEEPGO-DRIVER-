@@ -30,6 +30,8 @@ jobs:
         shell: bash {0}
         run: |
           mkdir -p ~/.gradle && echo 'org.gradle.jvmargs=-Xmx6G -XX:MaxMetaspaceSize=1500m' >> ~/.gradle/gradle.properties
+          keytool -genkeypair -keystore android/ci.jks -storepass citest1 -keypass citest1 -alias ci -keyalg RSA -validity 2 -dname CN=ci 2>/dev/null
+          printf 'storeFile=ci.jks\nstorePassword=citest1\nkeyAlias=ci\nkeyPassword=citest1\n' > android/key.properties
           flutter build apk --release --target-platform android-arm64 > b.log 2>&1; rc=$?; tail -40 b.log
           for a in build/app/outputs/flutter-apk/*.apk; do ls -la $a; $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/aapt2 dump badging $a | grep -E '^package|targetSdk'; done
           exit $rc
