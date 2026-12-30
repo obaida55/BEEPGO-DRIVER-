@@ -1,16 +1,15 @@
-# Tests and a debug (not for release) build. Uses no signing key.
-name: android-check
+# Store bundle without a signature. The owner signs it on his own computer; no key ever reaches GitHub.
+name: aab
 on:
   push:
-    branches: [ops/ci]
+    branches: [ops/aab]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      TZ: Africa/Cairo
+    env: { TZ: Africa/Cairo }
     steps:
       - uses: actions/checkout@v4
         with: { ref: deploy }
@@ -18,20 +17,17 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '3.41.9', cache: true }
-      - run: flutter pub get
-      - name: Analyze
-        shell: bash {0}
-        run: git log -1 --oneline; flutter analyze --no-fatal-infos --no-fatal-warnings > a.log 2>&1; rc=$?; grep -E '^ *error' a.log | head -20; tail -2 a.log; exit $rc
-      - name: Test
-        shell: bash {0}
-        run: flutter test --reporter expanded > t.log 2>&1; rc=$?; grep -nE -A25 '\[E\]' t.log | head -120; tail -2 t.log; exit $rc
-      - name: Release build (throwaway debug key, not for the store)
-        if: always()
-        shell: bash {0}
+      - shell: bash {0}
         run: |
           mkdir -p ~/.gradle && echo 'org.gradle.jvmargs=-Xmx6G -XX:MaxMetaspaceSize=1500m' >> ~/.gradle/gradle.properties
-          keytool -genkeypair -keystore android/ci.jks -storepass citest1 -keypass citest1 -alias ci -keyalg RSA -validity 2 -dname CN=ci 2>/dev/null
+          keytool -genkeypair -keystore android/app/ci.jks -storepass citest1 -keypass citest1 -alias ci -keyalg RSA -validity 2 -dname CN=ci 2>/dev/null; cp android/app/ci.jks android/ci.jks
           printf 'storeFile=ci.jks\nstorePassword=citest1\nkeyAlias=ci\nkeyPassword=citest1\n' > android/key.properties
-          flutter build apk --release --target-platform android-arm64 > b.log 2>&1; rc=$?; tail -40 b.log
-          for a in build/app/outputs/flutter-apk/*.apk; do ls -la $a; $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/aapt2 dump badging $a | grep -E '^package|targetSdk'; done
-          exit $rc
+          echo "## START"; git log -1 --oneline
+          flutter pub get > /dev/null; flutter build appbundle --release > b.log 2>&1; rc=$?; tail -8 b.log; [ $rc = 0 ] || { grep -nE "wrong|rror" b.log | head; echo "## END"; exit 1; }
+          A=build/app/outputs/bundle/release/app-release.aab; zip -q -d $A 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF'
+          curl -sL -o bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar bt.jar validate --bundle=$A > /dev/null && echo "bundle valid"; java -jar bt.jar dump manifest --bundle=$A | grep -oE '(package|android:versionCode|android:versionName|android:targetSdkVersion|android:minSdkVersion|android:debuggable|android:usesCleartextTraffic)="[^"]*"' | sort -u
+          unzip -l $A | grep -oE 'lib/[a-z0-9_-]+/' | sort -u | tr '\n' ' '; ls -la $A; sha256sum $A
+          mkdir /tmp/o && cp $A /tmp/o/app-unsigned.aab && cd /tmp/o && git init -q -b build/aab && git add . && git -c user.name=ci -c user.email=ci@example.com commit -qm "unsigned store bundle"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build/aab && echo "bundle pushed"
+          echo "## END"
