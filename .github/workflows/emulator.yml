@@ -1,0 +1,47 @@
+# Opens the release build of the deploy branch on an Android emulator and takes screenshots. Throwaway key.
+name: emulator
+on:
+  push:
+    branches: [ops/emulator]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: deploy }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '3.41.9', cache: true }
+      - name: Build
+        run: |
+          mkdir -p ~/.gradle && echo 'org.gradle.jvmargs=-Xmx6G -XX:MaxMetaspaceSize=1500m' >> ~/.gradle/gradle.properties
+          keytool -genkeypair -keystore android/ci.jks -storepass citest1 -keypass citest1 -alias ci -keyalg RSA -validity 2 -dname CN=ci 2>/dev/null
+          printf 'storeFile=%s\nstorePassword=citest1\nkeyAlias=ci\nkeyPassword=citest1\n' "$([ beepgo-driver- = beepgo-driver- ] && echo ci.jks || echo ../ci.jks)" > android/key.properties
+          flutter build apk --release --target-platform android-x64 | tail -3
+          cp build/app/outputs/flutter-apk/app-release.apk /tmp/app.apk
+          cat > /tmp/e.sh <<'S'
+          adb install /tmp/app.apk
+          adb logcat -c
+          adb shell am start -W -n $1/.MainActivity || adb shell monkey -p $1 1
+          for t in 6 15 30; do sleep $([ $t = 6 ] && echo 6 || echo 12); adb exec-out screencap -p > /tmp/s$t.png; done
+          echo "PID=$(adb shell pidof $1)"
+          adb logcat -d | grep -E "FATAL EXCEPTION|Crashlytics|E/flutter|AndroidRuntime" | cut -c1-260 | head -40
+          S
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash /tmp/e.sh net.beepgo.driver
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: '/tmp/s*.png', retention-days: 3 }
